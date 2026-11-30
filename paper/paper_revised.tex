@@ -1,0 +1,278 @@
+%File: formatting-instruction.tex
+\documentclass[letterpaper]{article}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{textcomp}
+\setlength{\emergencystretch}{1em}
+
+
+
+\usepackage{flairs}%aaai
+
+
+
+\usepackage{times}
+\usepackage{helvet}
+\usepackage{courier}
+\usepackage{amsfonts}
+\frenchspacing
+\setlength{\pdfpagewidth}{8.5in}
+\setlength{\pdfpageheight}{11in}
+\pdfinfo{
+/Title (Heterogeneous Federated Committees for Credit Card Fraud Detection)
+/Author (Anonymous)}
+\setcounter{secnumdepth}{0}
+ \begin{document}
+% This file is an adoption of the style file for AAAI Press
+% proceedings, working notes, and technical reports.  This file is made
+% with minimal changes by explicit permission from AAAI.
+\title{Heterogeneous Federated Committees for Credit Card Fraud Detection}
+\author{Anonymous Submission}
+\maketitle
+\begin{abstract}
+\begin{quote}
+Federated learning lets banks train fraud detectors together without pooling transaction data, but standard aggregation such as Federated Averaging (FedAvg) requires every bank to use the same model architecture. We study a federated committee in which three simulated banks keep different model families (XGBoost, Random Forest, and a multilayer perceptron) and share knowledge only through fraud probabilities on a shared unlabeled proxy set. Tree models, which cannot be trained on soft labels by gradient descent, learn from these predictions through weighted copies of the proxy rows. On the ULB credit card dataset (0.17\% fraud), split across banks from IID to severely non-IID (Dirichlet $\alpha=0.1$), the committee reached a test average precision of 0.854--0.884 over three seeds, compared with 0.831--0.846 for a FedAvg neural network, and came within about 0.01 of a centralized XGBoost reference (0.887) in every split except the most uneven one. However, a plain ensemble of the banks' local models without distillation performed about as well as the distilled committee, so the benefit comes mainly from combining heterogeneous models rather than from distillation itself.
+\end{quote}
+\end{abstract}
+
+
+\section{Introduction}
+
+\hspace{1em} Credit card fraud continues to be one of the most pressing challenges facing today's financial ecosystem, with annual losses reaching into the billions of dollars. Conventional fraud detection systems address this problem with centralized machine learning or deep learning models that consolidate sensitive transaction data within a single institution or trusted intermediary. Although these models achieve strong results on institution-specific datasets, they raise notable concerns about data privacy and regulatory compliance.
+
+The scale of these losses continues to grow. In 2022 alone, \pounds1.2 billion was stolen in the United Kingdom (UK) through authorized and unauthorized criminal activity. In the United States, according to the Federal Trade Commission's 2022 report, nearly \$8.8 billion was lost in 2022, surpassing the \$6.1 billion lost in 2021 \cite{khalid2024enhancing}. For credit card fraud specifically, a Nielsen report valued global losses at \$28.65 billion in 2019, \$28.50 billion in 2020, and \$32.34 billion in 2021, up from an estimated \$9.84 billion in 2011 \cite{mienye2024deep}.
+
+Beyond privacy concerns, traditional fraud models also face technical limitations. Tree-based and statistical models require elaborate construction to improve prediction accuracy, and they struggle to converge when the data is very large or has many features. As a result, these methods cannot always extract useful features from credit card transaction data \cite{tang2024credit}.
+
+Three approaches show promise for addressing these concerns: federated learning, anomaly detection, and ensemble or committee-based methods. Together, they support decentralized model training and collective decision-making, enabling systems that are both accurate and privacy-preserving. Federated learning in particular is a machine learning approach that enables multiple participants to train a global model together without centralizing the original data in one place.
+
+However, federated learning introduces its own challenge, because its aggregation methods typically assume that all clients use the same or similar models. For example, Abdul Salam et al. state that ``all banks will first agree on a global standard fraud detection model'' before federated training begins \cite{abdulsalam2024federated}. Similarly, Lin et al. note that ``directly averaging model parameters is only possible if all models have the same structure and size'' \cite{lin2020feddf}. Heterogeneous model architectures therefore cannot be combined in the usual way, since their parameters are not compatible and cannot be averaged directly.
+
+One way to share knowledge between heterogeneous models is knowledge distillation (KD), in which clients exchange information through their predictions rather than by combining their model parameters. According to Sun and Lyu, federated model distillation ``does not force a single global model onto local models. Instead, each local model is updated separately'' \cite{sun2021federated}. Different model architectures can therefore participate in the same federated system while keeping their own structures.
+
+This raises the central research question of this study: can a federated committee of heterogeneous client models outperform traditional homogeneous federated learning for credit card fraud detection? In the proposed framework, each participating institution keeps its own model architecture. The committee consists of XGBoost, Random Forest, and multilayer perceptron (MLP) models, which exchange knowledge through distillation rather than parameter averaging. We compare the committee against local-only models, a centralized reference, a homogeneous FedAvg baseline, and a plain ensemble of the local models without distillation, which isolates how much of any gain comes from distillation itself.
+
+
+\section{Related Work}
+
+\subsection{Machine Learning for Fraud Detection}
+Machine learning is widely used to detect credit card fraud. Prasad et al.~\cite{prasad2023comparison} compared Logistic Regression, Decision Tree, Random Forest, Support Vector Machine, and Gradient Boosting models after SMOTE oversampling, with the goal of reducing false negatives; their Decision Tree reached 100\% recall, but the authors reported that the sampling strategy severely degraded performance on unseen data. Kandi et al.~\cite{kandi2025enhancing} compared Long Short-Term Memory (LSTM) networks with XGBoost and found that the LSTM achieved higher precision and F1 score on smaller, imbalanced datasets. These studies show that tree ensembles and neural networks are both strong fraud detectors with different strengths, which motivates a committee that uses both. However, they all train on centralized data.
+
+\subsection{Federated Fraud Detection}
+Federated learning allows banks to collaborate on fraud detection without exposing customer data. Yang et al.~\cite{yang2019ffd} showed that a federated model trained across banks detected more fraud than models trained by individual banks. Dang et al.~\cite{dang2024comprehensive} found the same benefit with Federated Averaging (FedAvg), the algorithm that most federated fraud systems build on, on the European credit card dataset used in this study. Lei et al.~\cite{LEI2023104547} partitioned data across simulated institutions, as we do, and trained a distributed deep neural network with FedAvg that performed comparably to a centralized network. Abdul Salam et al.~\cite{abdulsalam2024federated} combined federated training with resampling to handle class imbalance, and Chen et al.~\cite{risks13110208} proposed FED-SFPD, a federated transfer learning framework for institutions whose data has different features.
+
+All of these systems address heterogeneity in the \emph{data} (non-IID distributions, imbalance, or different features), but all of them require the same \emph{model} at every institution. Abdul Salam et al. require banks to agree on one architecture, including activation and loss functions \cite{abdulsalam2024federated}; in Lei et al., ``the global and local models are identical'' \cite{LEI2023104547}; and Chen et al. assume ``the same model architecture and hyperparameters'' for all parties \cite{risks13110208}.
+
+\subsection{Aggregation Across Heterogeneous Models}
+Federated distillation removes the requirement for identical models. In FedDF, Lin et al.~\cite{lin2020feddf} have clients upload their trained model parameters; the server averages models of the same architecture and then distills the ensemble of all client models into server models by gradient descent on unlabeled data. Sun and Lyu~\cite{sun2021federated} instead have clients share only their predictions on public data, and each client updates its own model separately to match the aggregated predictions.
+
+Our framework differs from this prior work in three ways. First, two of our three clients are tree ensembles (XGBoost and Random Forest), which cannot be fine-tuned on soft labels by gradient descent. We show how they learn from distilled knowledge through weighted copies of the proxy rows (for XGBoost) and weighted bootstrap sampling (for the Random Forest). Second, unlike FedDF, banks never send model parameters and no server-side model is trained. Each bank shares only fraud probabilities on the proxy set and learns from a leave-one-out teacher formed by the other banks' predictions. Third, we study an extremely imbalanced task (0.17\% fraud) and compare against an ensemble without distillation, which measures how much distillation adds beyond simply combining heterogeneous models.
+
+\subsection{Privacy and Security}
+Federated systems still face privacy and security threats. Hu et al.~\cite{hu2024privacy} catalog attacks ranging from gradient inversion, which reconstructs training data from shared updates, to poisoning, in which malicious clients submit corrupted updates. Abadi et al.~\cite{abadi2016dpsgd} introduced differentially private training, which limits how much a model reveals about any single record, and Bonawitz et al.~\cite{bonawitz2017secure} proposed secure aggregation, which lets a server sum client updates without seeing any individual update. These defenses treat the client models as fixed and do not examine whether the institutions can use different architectures. Sharing only predictions on a proxy set, as in our framework, exposes less than sharing parameters, but it is not a formal privacy guarantee; combining it with these defenses is left to future work.
+
+
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[
+        width=\textwidth,
+        keepaspectratio
+    ]{compact_heterogeneous_fl.png}
+    \caption{Architecture of the proposed heterogeneous
+    federated learning framework for credit card fraud
+    detection using knowledge distillation.}
+    \label{fig:heterogeneous_fl}
+\end{figure*}
+
+
+\section{Methodology}
+\subsection{Problem Formulation}
+Let $\mathcal{D}=\{(\mathbf{x}_i,y_i)\}$ denote card transactions with features $\mathbf{x}_i\in\mathbb{R}^{30}$ and label $y_i\in\{0,1\}$, where $y_i=1$ means fraud and $y_i=0$ means no fraud.
+There are $K=3$ banks, called A, B, and C.
+Bank $k$ holds a private partition of labeled transactions $\mathcal{D}_k$ of size $N_k$ that never leaves the bank.
+Bank $k$ trains its own model $f_k$ from its own family: Bank A uses XGBoost, Bank B a Random Forest, and Bank C a multilayer perceptron (MLP).
+Each model outputs a fraud probability $p_k(\mathbf{x})=\Pr_{f_k}(y=1\mid\mathbf{x})$ between 0 and 1.
+All banks can read a shared set $\mathcal{P}=\{\mathbf{x}_j\}_{j=1}^{|\mathcal{P}|}$ of $19{,}367$ unlabeled transactions (the \emph{proxy set}), which contains no rows from any bank's private partition.
+Banks never share raw data, labels, or model weights.
+They share only $p_k(\mathbf{x})$ for $\mathbf{x}\in\mathcal{P}$.
+The goal is to maximize fraud-detection performance, measured by average precision on unseen transactions.
+
+\subsection{Research Design}
+\hspace{1em} All experiments were implemented in Python. We first trained each bank's model on its local data alone, to measure how well each institution performs without collaboration. Second, we trained centralized XGBoost, Random Forest, and MLP models on the pooled data of all three banks as a reference. Third, a homogeneous federated baseline trained the same MLP architecture at every bank and aggregated the weights with FedAvg. Fourth, a plain ensemble averaged the predictions of the three local-only models without any distillation. Finally, the proposed heterogeneous committee assigned XGBoost, Random Forest, and an MLP to the three banks.
+
+\hspace{1em} Since these heterogeneous models do not share a compatible parameter structure, they were not combined through parameter averaging. Instead, each bank trained its model on its private data and then exchanged knowledge through its fraud probabilities on the proxy set, as described below.
+
+\subsection{Knowledge Distillation}
+
+Knowledge distillation allows models with different architectures to transfer what they learn to one another. After each model trains on its own data, it predicts fraud probabilities for the transactions in the proxy set and sends those predictions to a central server. The server combines the predictions of the other banks and returns them to each bank, which uses them in its next round of local training. In this way, the server builds a consensus among the institutions over several rounds.
+
+Because the models differ, they incorporate this knowledge in different ways. The MLP's parameters are updated by gradient descent over several rounds. XGBoost and Random Forest are instead retrained each round on their private data plus a weighted copy of the proxy set.
+
+\subsection{Learning from Shared Predictions}
+
+\hspace{1em} Each round, every bank reports its fraud predictions for the proxy set to the server. For each bank, the server averages the predictions of the other banks. We call this combined prediction the teacher, $T_k$, because the bank then learns to match it. For example, if XGBoost predicts 0.90 and the Random Forest 0.70 for a proxy transaction, the MLP's teacher for that transaction is 0.80.
+
+When a bank receives its teacher, it trains for another round, learning from both its own labeled transactions and the teacher's predictions on the proxy set. The setting $\lambda = 0.5$ means the teacher counts half as much as the bank's own data, so the bank's real labels always remain the main signal. Each model type uses the teacher differently.
+
+\subsection{Neural Network (MLP)}
+The MLP keeps its current weights and trains for two more passes over its data. At each step, it is corrected in two ways: for being wrong about its own labeled transactions, and for disagreeing with the teacher on the proxy transactions. For example, if the teacher says a transaction is 80\% likely to be fraud and the MLP says 30\%, the MLP is pushed toward 80\%.
+
+\subsection{XGBoost}
+Because gradient-boosted trees cannot be updated incrementally on soft labels and natively accept only binary targets, the XGBoost model is retrained from scratch each round. We work around this by adding a weighted copy of the proxy set $\mathcal{P}$ to the private data. Each proxy transaction is duplicated into two training rows, one labeled as fraud and one labeled as legitimate.
+
+These two copies receive complementary sample weights given by the teacher. For example, a teacher probability of 80\% assigns 80\% of the weight to the fraud copy and 20\% to the legitimate copy. The total weight of the proxy rows is scaled to exactly half that of the bank's private data ($\lambda = 0.5$). Since XGBoost minimizes a sample-weighted log-loss, this is mathematically equivalent to training directly on the teacher probability as a soft label.
+
+\subsection{Random Forest}
+The Random Forest is also retrained from scratch each round using the same weighting scheme. Rather than optimizing a weighted loss, the forest uses the weights in its bootstrap sampling, selecting rows with probability proportional to their weights. A proxy transaction with an 80\% teacher probability is therefore drawn as fraud in about 80\% of the bootstrap samples and as legitimate in the remaining 20\%. Each tree learns only from these sampled hard labels, but the average over all 200 trees approximates the soft label.
+
+\subsection{Aggregation}
+
+The server uses equal weights when forming each teacher: for each bank, it averages the fraud probabilities of the other two banks. After the final round ($R=5$), the predictions of the distilled XGBoost, Random Forest, and MLP models are averaged with equal weights to produce the committee prediction. The three models thus contribute to fraud detection without their parameters ever being combined into a single global model.
+
+\section{Experiments}
+\subsection{Dataset}
+\hspace{1em}We use the Credit Card Fraud Detection dataset \cite{mlg2018creditcard}, a collection of European cardholder transactions recorded over two days in September 2013. It contains 284,807 transactions, of which only 492 (0.172\%) are fraudulent. To protect cardholders, the dataset's creators withheld the original features: columns V1 through V28 are the output of a Principal Component Analysis (PCA) transformation, and only Time and Amount are given in their original form. We log-transform Amount and standardize all features.
+
+\subsection{Dataset Partition}
+The data is first split with a stratified 80/20 split (Table~\ref{tab:split}). The 20\% test set is used only for the final evaluation. The remaining 80\% is divided into a validation set, the proxy set used for distillation, and a pool of transactions that is distributed among the three banks. The proxy set was sampled stratified by class so that it contains fraud cases, but its labels are never given to any bank. The experiment covers both IID and non-IID data. In the IID configuration, the bank pool is divided evenly across the three banks; in the non-IID configurations, it is divided with a Dirichlet distribution with concentration $\alpha = 1.0$, $0.5$, and $0.1$, corresponding to mild, moderate, and severe heterogeneity. Each bank receives at least 10 fraud cases and 1,000 legitimate transactions. Figure~\ref{fig:partitions} shows the resulting partitions for one seed. As $\alpha$ decreases, a bank's share of the fraud cases increasingly differs from its share of the transactions; under the severe split, Bank A holds about 3\% of the transactions but 11\% of the fraud.
+
+\begin{figure}[tb]
+    \centering
+    \includegraphics[width=\columnwidth]{fig_partitions_mockup 2.png}
+    \caption{Share of the bank pool's transactions and fraud cases held by each bank under each split (split seed 42; other seeds give different but similarly uneven partitions).}
+    \label{fig:partitions}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrr}
+\hline
+Set & Rows & Fraud\\
+\hline
+Test & 56,962 & 98\\
+Validation & 34,177 & 59\\
+Proxy (no labels) & 19,367 & 34\\
+Bank pool (A, B, C) & 174,301 & 301\\
+\hline
+\end{tabular}
+\caption{Data splits. The split is fixed (split seed 42) and shared by every run.}
+\label{tab:split}
+\end{table}
+
+\subsection{Models and Baselines}
+
+Table~\ref{tab:models} gives the model settings, which were fixed in advance.
+We compare six systems:
+(1) local-only models;
+(2) a centralized reference, trained on all three banks' pooled data (not federated, and not assumed to be an upper bound);
+(3) FedAvg with the MLP architecture of Table~\ref{tab:models} at every bank (5 rounds, 2 local epochs per round);
+(4) the plain ensemble of the local-only models;
+(5) our KD committee;
+(6) a $\lambda=0$ control, which repeats the same rounds of retraining without the teacher.
+We also report each bank's distilled model on its own.
+Two further homogeneous baselines were run with the same split and seeds: federated XGBoost, in which banks add trees to one shared model, and a committee of three XGBoost banks.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{ll}
+\hline
+Bank & Model and settings\\
+\hline
+A & XGBoost: 300 trees, depth 6, rate 0.1\\
+B & Random Forest: 200 trees\\
+C & MLP: 30-64-32-1, ReLU, Adam, 10 epochs\\
+\hline
+\end{tabular}
+\caption{Models. Method settings: $\lambda=0.5$, $R=5$ rounds.}
+\label{tab:models}
+\end{table}
+
+\subsection{Evaluation Metrics}
+
+With only 0.17\% fraud, accuracy is not informative: a model that labels every transaction as legitimate is 99.83\% accurate. ROC-AUC is also optimistic on such data, because the false-positive rate is computed over the very large number of legitimate transactions. Our primary metric is therefore \emph{average precision} (AP), the area under the precision--recall curve, computed as
+\[
+\mathrm{AP}=\sum_{n}(R_n-R_{n-1})\,P_n,
+\]
+where $P_n$ and $R_n$ are the precision and recall at the $n$-th score threshold. AP depends only on how well the model ranks fraud above legitimate transactions and does not require choosing a threshold. A random classifier scores the fraud rate (0.0017).
+
+We also report four secondary metrics. ROC-AUC allows comparison with prior work. Precision, recall, and F1 are computed at a decision threshold chosen on the validation set to maximize F1, so the test set is never used to tune anything. Recall at a false-positive rate of 0.1\% and 1\% measures how much fraud is caught when a bank can only review a fixed share of legitimate transactions.
+
+Each configuration was run with three random seeds (42, 123, 2026), which change the assignment of transactions to banks and the model initialization, and we report the mean and standard deviation across seeds. Because all seeds share one test set with 98 fraud cases, we also estimate test-set uncertainty with a class-stratified bootstrap (1,000 resamples, 95\% confidence intervals), including paired intervals for the difference in AP between two systems.
+
+\subsection{Reproducibility}
+
+The system uses the Flower federated learning framework \cite{beutel2020flower} to simulate collaboration between three financial institutions, with Flower coordinating communication between the clients and the server. All runs used Python 3.11, Flower 1.26.1, XGBoost 3.2.0, PyTorch 2.14.1, and scikit-learn 1.9.1. The test, validation, and proxy splits are fixed by one seed and contain 20\%, 12\%, and 7\% of the data, leaving 61\% for the banks. Every run records the dataset checksum, configuration, and code version.
+
+\section{Results and Discussion}
+
+\begin{figure}[tb]
+    \centering
+    \includegraphics[width=\columnwidth]{fig_main_mockup 2.png}
+    \caption{Test average precision as the bank partition becomes more uneven (mean $\pm$ standard deviation over three seeds). The dashed line is the centralized XGBoost reference. Note that the y-axis starts at 0.78.}
+    \label{fig:main}
+\end{figure}
+
+\begin{figure}[tb]
+    \centering
+    \includegraphics[width=\columnwidth]{fig_kd_gain_mockup 2.png}
+    \caption{Change in each bank's test AP after distillation, compared with the same bank's local-only model (mean $\pm$ standard deviation over three seeds).}
+    \label{fig:kdgain}
+\end{figure}
+
+\begin{table}[tb]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\hline
+System & AP & ROC-AUC & Prec. & Rec. & F1\\
+\hline
+Centralized XGB (ref.) & .887 & .986 & .902 & .874 & .888\\
+\hline
+\multicolumn{6}{l}{\emph{IID split}}\\
+FedAvg MLP & .843 & .971 & .843 & \textbf{.857} & .848\\
+Ensemble (no KD) & .878 & .978 & .926 & .786 & .849\\
+KD committee & \textbf{.881} & \textbf{.979} & \textbf{.958} & .772 & \textbf{.855}\\
+\hline
+\multicolumn{6}{l}{\emph{Severe split} ($\alpha=0.1$)}\\
+FedAvg MLP & .835 & .967 & .873 & \textbf{.830} & \textbf{.850}\\
+Ensemble (no KD) & \textbf{.859} & .977 & .895 & .782 & .832\\
+KD committee & .854 & \textbf{.978} & \textbf{.899} & .793 & .840\\
+\hline
+\end{tabular}
+\caption{Test metrics (mean over three seeds). Precision, recall, and F1 use the threshold chosen on the validation set. Best federated value per split in bold.}
+\label{tab:metrics}
+\end{table}
+
+\subsection{Comparison with Baselines}
+Figure~\ref{fig:main} and Table~\ref{tab:metrics} compare the systems. The KD committee reached a test AP of 0.881, 0.875, 0.884, and 0.854 from the IID to the severe split, compared with 0.843, 0.846, 0.831, and 0.835 for FedAvg, and scored higher than FedAvg in 11 of the 12 seed--split pairs. It came within about 0.01 of centralized XGBoost (0.887) except under the severe split, and it varied less across seeds (standard deviation 0.004--0.028, compared with up to 0.04 for FedAvg). The committee's ROC-AUC and precision were also higher, but at the validation-chosen threshold it caught fewer frauds (lower recall), so its F1 was similar to FedAvg's (higher under the IID and moderate splits, lower under the mild and severe splits). The committee's main gain is therefore in how well it ranks transactions, which AP measures, rather than at one fixed threshold.
+
+\subsection{Why the Committee Outperforms FedAvg}
+Most of the gap comes from the model families that each approach can use. On this tabular data, tree ensembles are stronger than the MLP even when trained centrally (centralized XGBoost 0.887 and Random Forest 0.878, compared with 0.848 for the centralized MLP). FedAvg can only average models with identical parameters, so it is limited to the MLP, and it reached 0.83--0.85, close to the centralized MLP. The committee lets two banks keep tree models, and averaging three different model families reduces the variance of any single one.
+
+\subsection{Ablation: What Distillation Adds}
+Distillation itself added little to the committee. The plain ensemble without distillation reached 0.878, 0.866, 0.878, and 0.859, and the committee beat it in only 7 of the 12 seed--split pairs. The $\lambda=0$ control, which retrains without the teacher, scored 0.880, 0.880, and 0.870 on the IID, moderate, and severe splits, and the committee was similarly insensitive to $\lambda$ (0.849--0.884 for $\lambda \in \{0.1, 0.5, 1.0\}$), with larger $\lambda$ slightly worse under the severe split. A likely reason is that each bank learns to match the average of the other banks, which makes the three models more alike and removes some of the diversity that makes the ensemble work.
+
+Distillation did improve the model each bank keeps for itself (Figure~\ref{fig:kdgain}). Averaged over the three banks, the distilled models scored 0.819--0.849, compared with 0.805--0.844 for the local-only models. The MLP gained the most (up to $+0.046$ under the severe split), probably because it is the weakest model and learns from the stronger tree models' predictions. The Random Forest lost 0.016 under the severe split, the only bank and split where distillation hurt in every seed; unlike the other models, it learns the teacher's soft labels only through randomly sampled hard labels, which adds noise. The spread across seeds is large, so these per-bank differences should be read as trends.
+
+Finally, a homogeneous committee of three XGBoost banks, run with the same split and seeds, reached 0.880--0.887 at every split, including 0.881 under the severe split, while federated XGBoost with shared trees reached 0.841--0.856. The committee structure therefore helps for both model families, but under the severe split, three strong models beat a mix that includes weaker ones. Model diversity is what allows banks to keep their own models; it is not by itself what makes the committee accurate.
+
+\subsection{Limitations}
+The ULB dataset comes from a single source and is PCA-anonymized, so our three ``banks'' are an artificial partition of one institution's data, and the Dirichlet splits create label imbalance but not the feature differences that real banks would show. The test set contains only 98 fraud cases and the proxy set only 34, so the results have high variance; the split was fixed across runs, and the three seeds vary only the bank partitions and model initialization. The bootstrap intervals capture test-set uncertainty, but repeating the experiment over several splits would make the conclusions more robust. Finally, the proxy set was drawn stratified by class, which uses label information when the shared set is built, and sharing predictions is not a formal privacy guarantee.
+
+\section{Conclusion}
+We asked whether a federated committee of heterogeneous models can outperform homogeneous federated learning for credit card fraud detection. It can: the committee of XGBoost, Random Forest, and MLP banks reached a higher average precision than FedAvg at every level of data heterogeneity and came close to a centralized model, while each bank kept its own model and shared only predictions. However, the gain comes mainly from combining strong, different model families rather than from distillation, which mostly helps the weakest bank's own model. Future work should test real multi-institution data, repeat the experiment over several data splits, and add formal privacy protection such as differential privacy to the shared predictions.
+
+
+\section*{AI Usage Statement}
+Claude Code was used to run and organize the experiments, to draft text from the team's results, and to revise the paper in response to reviewer feedback. The team's notes and plan, the research question, and the experimental design were written by the team, and the team revised all text and checked every number against the result files. Claude was also used for grammar and clarity edits and to check citation details.
+
+
+
+\section*{Team Contribution Statement}
+\textbf{Author 1:} Led the literature review, drafted the aggregation subsection of the related work, and owns the committee design. \textbf{Author 2:} Led the fraud-detection literature subsections, drafted the privacy subsection, and owns the dataset preprocessing plan. \textbf{Author 3:} Drafted the introduction structure and gap analysis, verified citation metadata (after the AI-assisted check described above) against the sources, ran a second validation run of the code, and helped draft the methodology. All three members reviewed and revised every section.
+
+
+\bibliographystyle{flairs}
+\bibliography{references}
+\end{document}

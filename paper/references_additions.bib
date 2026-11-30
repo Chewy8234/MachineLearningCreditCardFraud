@@ -1,0 +1,47 @@
+% Paste these into references.bib on Overleaf.
+% New keys cited by paper_v3.tex: li2019fedmd, mcmahan2017fedavg, hinton2015distilling,
+% dalpozzolo2015calibrating. The beutel2020flower entry REPLACES the existing one
+% (the full author list fixes the "Beutel and others" citation).
+
+@article{li2019fedmd,
+  title   = {{FedMD}: Heterogenous Federated Learning via Model Distillation},
+  author  = {Li, Daliang and Wang, Junpu},
+  journal = {arXiv preprint arXiv:1910.03581},
+  year    = {2019}
+}
+
+@inproceedings{mcmahan2017fedavg,
+  title     = {Communication-Efficient Learning of Deep Networks from Decentralized Data},
+  author    = {McMahan, Brendan and Moore, Eider and Ramage, Daniel and Hampson, Seth and Ag{\"u}era y Arcas, Blaise},
+  booktitle = {Proceedings of the 20th International Conference on Artificial Intelligence and Statistics ({AISTATS})},
+  pages     = {1273--1282},
+  year      = {2017}
+}
+
+@article{hinton2015distilling,
+  title   = {Distilling the Knowledge in a Neural Network},
+  author  = {Hinton, Geoffrey and Vinyals, Oriol and Dean, Jeff},
+  journal = {arXiv preprint arXiv:1503.02531},
+  year    = {2015}
+}
+
+@inproceedings{dalpozzolo2015calibrating,
+  title     = {Calibrating Probability with Undersampling for Unbalanced Classification},
+  author    = {Dal Pozzolo, Andrea and Caelen, Olivier and Johnson, Reid A. and Bontempi, Gianluca},
+  booktitle = {2015 {IEEE} Symposium Series on Computational Intelligence},
+  pages     = {159--166},
+  year      = {2015}
+}
+
+@article{beutel2020flower,
+  title   = {Flower: A Friendly Federated Learning Research Framework},
+  author  = {Beutel, Daniel J. and Topal, Taner and Mathur, Akhil and Qiu, Xinchi and Fernandez-Marques, Javier and Gao, Yan and Sani, Lorenzo and Li, Kwing Hei and Parcollet, Titouan and de Gusm{\~a}o, Pedro Porto Buarque and Lane, Nicholas D.},
+  journal = {arXiv preprint arXiv:2007.14390},
+  year    = {2020}
+}
+
+% Fixes to make by hand in the existing references.bib (the file is not in this repo):
+%  * Protect acronyms in titles with braces so the style does not lowercase them:
+%      {IEEE} {Access}, {LSTM}, {XGBoost}
+%  * mlg2018creditcard: add  url = {https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud}
+%  * Remove duplicate entries if present (Chen 2025a/2025b, Lei 2023a/2023b).
