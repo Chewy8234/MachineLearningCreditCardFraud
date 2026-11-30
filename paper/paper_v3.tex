@@ -136,7 +136,7 @@ A stratified 80/20 split sets aside the test set, used only for the final evalua
 
 \begin{figure}[tb]
     \centering
-    \includegraphics[width=\columnwidth]{fig_partitions_mockup 2.png}
+    \includegraphics[width=\columnwidth]{fig_partitions.png}
     \caption{Share of the bank pool's transactions and fraud cases held by each bank under each split (split seed 42; other seeds give different but similarly uneven partitions).}
     \label{fig:partitions}
 \end{figure}
@@ -210,7 +210,7 @@ The main experiment uses one fixed data split and three random seeds (42, 123, a
 
 \begin{figure}[tb]
     \centering
-    \includegraphics[width=\columnwidth]{fig_main_mockup 2.png}
+    \includegraphics[width=\columnwidth]{fig_main.png}
     \caption{Test average precision as the bank partition becomes more uneven (mean $\pm$ standard deviation over three seeds). The dashed line is the centralized XGBoost reference. Results for federated XGBoost and the three-XGBoost committee are given in Table~\ref{tab:ap}. Note that the y-axis starts at 0.78, which magnifies small differences.}
     \label{fig:main}
 \end{figure}
@@ -295,7 +295,7 @@ Distillation did improve some of the banks' own models (Figure~\ref{fig:kdgain})
 
 \begin{figure}[tb]
     \centering
-    \includegraphics[width=\columnwidth]{fig_kd_gain_mockup 2.png}
+    \includegraphics[width=\columnwidth]{fig_kd_gain.png}
     \caption{Change in each bank's test AP after distillation, compared with the same bank's local-only model (main split, mean $\pm$ standard deviation over three seeds). The spread across seeds is large, so per-bank differences should be read as trends.}
     \label{fig:kdgain}
 \end{figure}
